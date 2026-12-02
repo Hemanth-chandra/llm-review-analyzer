@@ -34,3 +34,11 @@
 
 \- Key learning: (1 line)
 
+
+
+\## Experiment 4: Added Neutral label with definitions
+
+\- "Okay okay, nothing special": before Negative/Mixed, now (...)
+
+\- Key learning: give the model every valid label and define each one
+

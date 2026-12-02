@@ -23,7 +23,7 @@ def ask(prompt, system="You classify app reviews.", temperature=0.0):
     return answer, tokens
 
 
-# ---------- Experiment 3: tricky reviews x 3 system prompts ----------
+# ---------- Experiment 4: fixed labels with definitions ----------
 reviews = [
     "Wow, only 2 hours late. Amazing service!",        # sarcasm
     "Good prices but the delivery was slow.",           # mixed
@@ -32,16 +32,13 @@ reviews = [
     "Okay okay, nothing special.",                      # neutral
 ]
 
-systems = {
-    "A: no rules": "You are a helpful assistant.",
-    "B: one word": "Classify the review. Answer with exactly one word: Positive, Negative, or Mixed.",
-    "C: strict QA": "You are a strict QA analyst for a quick-commerce company. "
-                    "Classify the review as Positive, Negative, or Mixed and give a 5-word reason.",
-}
+system = """Classify the app review. Answer with exactly one word from this list:
+Positive = clearly happy
+Negative = clearly unhappy (including sarcasm)
+Mixed = has both a clear positive and a clear negative point
+Neutral = neither positive nor negative, just average or factual"""
 
-for name, system in systems.items():
-    print(f"\n===== System prompt {name} =====")
-    for review in reviews:
-        answer, _ = ask(f"Review: {review}", system=system, temperature=0.0)
-        print(f"- {review}\n  -> {answer}")
-        time.sleep(3)  # free tier rate limit kosam, prathi call madhya 3 sec gap
+for review in reviews:
+    answer, _ = ask(f"Review: {review}", system=system, temperature=0.0)
+    print(f"- {review}\n  -> {answer}")
+    time.sleep(3)
