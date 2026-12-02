@@ -1,0 +1,36 @@
+\# LLM Experiments
+
+
+
+\## Experiment 1: English vs Telugu tokens
+
+\- English review: 104 prompt tokens
+
+\- Telugu review: 110 prompt tokens
+
+\- Observation: (...)
+
+
+
+\## Experiment 2: Temperature
+
+\- Temperature 0: all 3 replies were exactly the same
+
+\- Temperature 1.0: all 3 replies were different
+
+\- Observation: (nee words lo: ye task ki ye temperature?)
+
+
+
+\## Experiment 3: Tricky reviews x system prompts
+
+\- A (no rules): (em jarigindi?)
+
+\- B (one word): (format? sarcasm? double negative?)
+
+\- C (strict QA): (reasons? format?)
+
+\- "Okay okay, nothing special": B said Negative, C said Mixed. Reason: (nee answer)
+
+\- Key learning: (1 line)
+
