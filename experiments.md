@@ -42,3 +42,15 @@
 
 \- Key learning: give the model every valid label and define each one
 
+
+
+\## Experiment 6: JSON output
+
+\- Asked for {"label", "reason"} with an example in the system prompt
+
+\- 7/7 parsed successfully with json.loads; reasons were sensible
+
+\- parse\_json returns (None, None) on bad JSON, and Layer 3 turns that into BLOCKED
+
+\- Learning: structured output + validation = reliable code; reasons help debugging
+
