@@ -18,5 +18,5 @@ def ask(prompt, system="You classify app reviews.", temperature=0.0):
         ],
     )
     answer = r.choices[0].message.content
-    tokens = r.usage.prompt_tokens
+    tokens = r.usage.total_tokens
     return answer, tokens
