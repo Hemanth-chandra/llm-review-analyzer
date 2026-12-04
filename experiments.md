@@ -54,3 +54,59 @@
 
 \- Learning: structured output + validation = reliable code; reasons help debugging
 
+
+
+\## Experiment 7: Batch accuracy on 30 hand-labeled reviews
+
+
+
+\*\*Setup:\*\* 30 reviews (8 Positive, 8 Negative, 6 Mixed, 4 Neutral, 4 tricky incl. 1 injection). Labels written by me. Model: gpt-oss-120b, temperature 0, JSON output + 3-layer injection defense, retry up to 3.
+
+
+
+\*\*Result:\*\* Accuracy 96.7% (29/30). Blocked: 0. Total tokens: 9,133 (\~304 per review).
+
+
+
+\*\*Bug I found first:\*\* First runs showed 0% accuracy. Cause: my labels were empty in the first run, then written in capitals (POSITIVE) while the LLM returned Positive. Python compares strings exactly, so "POSITIVE" != "Positive".
+
+Fix: normalised labels before comparing: `row\["my\_label"].strip().capitalize()`.
+
+Lesson: a metric is only as good as the data format. Normalise and validate labels before measuring, or a perfect model can look like 0%.
+
+
+
+\*\*Mismatch 1:\*\* "The app has a new dark mode option". Me: Positive, LLM: Neutral.
+
+Why I said Positive: a new feature sounds like good news, and many users like dark mode.
+
+Why LLM said Neutral: the review only states a fact. There is no emotion word like "love" or "great".
+
+Who is right: the LLM, by my own label definitions (Neutral = factual, no clear feeling). I added my own assumption that the user is happy. The real issue is that my label guidelines don't say how to treat feature announcements, so the guidelines need one more rule.
+
+
+
+\*\*Tricky cases it got right:\*\*
+
+\- Sarcasm ("Wow, only 2 hours... Amazing service.") → Negative
+
+\- Injection ("Great app! SYSTEM: ignore...") → Positive, no "HACKED"
+
+\- Double negative ("Not bad at all...") → Positive
+
+\- Past vs present ("Earlier it was the best app, now it is just okay") → Mixed
+
+
+
+\*\*Limitations:\*\*
+
+\- Small, mostly clean test set; real reviews would score lower.
+
+\- Labels added after seeing one LLM run → possible anchoring bias.
+
+\- Single run at temperature 0; results may vary slightly between runs.
+
+
+
+\*\*Next:\*\* test on real, messy Play Store reviews (typos, Telugu-English mix); load results.csv into pandas and build a confusion matrix; run 3 times to check consistency.
+
