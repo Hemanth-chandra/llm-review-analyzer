@@ -105,7 +105,8 @@ Who is right: the LLM, by my own label definitions (Neutral = factual, no clear 
 \- Labels added after seeing one LLM run → possible anchoring bias.
 
 \- Single run at temperature 0; results may vary slightly between runs.
-
+- Class imbalance: only 3 Neutral reviews, so per-class accuracy for Neutral is unreliable.
+- Mixed reviews cost ~7% more tokens (321 vs ~300) because the reason explains both sides.
 
 
 \*\*Next:\*\* test on real, messy Play Store reviews (typos, Telugu-English mix); load results.csv into pandas and build a confusion matrix; run 3 times to check consistency.
