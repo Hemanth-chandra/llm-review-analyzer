@@ -110,3 +110,14 @@ Who is right: the LLM, by my own label definitions (Neutral = factual, no clear 
 
 \*\*Next:\*\* test on real, messy Play Store reviews (typos, Telugu-English mix); load results.csv into pandas and build a confusion matrix; run 3 times to check consistency.
 
+## Experiment 8: Raw Groq API vs LangChain chain
+
+Same 3 reviews, same prompt, same labels in both versions (`cold.py` vs `lc_classify.py`). Both gave the same labels: Mixed, Negative (sarcasm), Neutral.
+
+- **Lines of code:** raw ~35 vs LangChain ~30. For a single LLM call, the difference is small.
+- **What LangChain did for me:** handled prompt formatting, the LLM call and JSON parsing in one chain (`prompt | llm | parser`).
+- **What got harder or hidden:**
+  - Request and response details are less visible, so debugging is harder. Errors come with long tracebacks from inside the library; the real cause is in the last line.
+  - Token usage is hidden: `JsonOutputParser` returns only the parsed dict, so I lose `response.usage` unless I read the raw message first.
+- **Brace trap:** with the raw API, I can write `{}` freely in the prompt. LangChain treats `{}` as template variables, so literal JSON in the prompt needs `{{ }}`. Otherwise it fails with "Input to ChatPromptTemplate is missing variables".
+- **When I would use each:** the raw API for simple projects and full control (tokens, cost, errors). LangChain for multi-step workflows that connect several components, such as RAG (loader → splitter → retriever → prompt → LLM).
