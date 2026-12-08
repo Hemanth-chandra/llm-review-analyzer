@@ -122,3 +122,22 @@ Same 3 reviews, same prompt, same labels in both versions (`cold.py` vs `lc_clas
   - Token usage is hidden: `JsonOutputParser` returns only the parsed dict, so I lose `response.usage` unless I read the raw message first.
 - **Brace trap:** with the raw API, I can write `{}` freely in the prompt. LangChain treats `{}` as template variables, so literal JSON in the prompt needs `{{ }}`. Otherwise it fails with "Input to ChatPromptTemplate is missing variables".
 - **When I would use each:** the raw API for simple projects and full control (tokens, cost, errors). LangChain for multi-step workflows that connect several components, such as RAG (loader → splitter → retriever → prompt → LLM).
+
+## Experiment 9: Semantic Search on 30 Reviews (ChromaDB)
+
+**Setup:** 30 reviews, Chroma default embeddings (`all-MiniLM-L6-v2`), cosine distance, top 3.
+
+| Query | Top 3 (distance) | Good? |
+|---|---|---|
+| late delivery | terrible delivery timing (0.399), took 20 minutes (0.399), super fast delivery (0.426) | Partly: right topic, #3 is the opposite meaning |
+| bad customer support | polite but never fixed (0.442), solved my refund (0.482), copy-paste replies (0.514) | Topic yes, sentiment mixed |
+| cheap prices | cheap prices, terrible delivery (0.409), lower than local shop (0.468), good discounts (0.566) | Yes |
+
+**Key test:** "late delivery" did NOT find the sarcastic "only 2 hours" review.
+
+**Why "super fast delivery" matched "late delivery":**  
+Because embeddings capture semantic similarity and common topic words, not exact meaning or sentiment. Both reviews discuss delivery, so Chroma considered them similar even though their meanings are opposite.
+
+**Positive-only filter:** Returned 2 reviews even though no Positive review mentions late delivery. Top-k always returns k results, so RAG needs a distance threshold or the LLM must be allowed to say "I don't know".
+
+**Lesson:** Embeddings capture topic better than sentiment or exact claims. Next: try a stronger embedding model, hybrid search (BM25 + embeddings), and reranking.
