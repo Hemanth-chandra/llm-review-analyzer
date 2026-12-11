@@ -141,3 +141,25 @@ Because embeddings capture semantic similarity and common topic words, not exact
 **Positive-only filter:** Returned 2 reviews even though no Positive review mentions late delivery. Top-k always returns k results, so RAG needs a distance threshold or the LLM must be allowed to say "I don't know".
 
 **Lesson:** Embeddings capture topic better than sentiment or exact claims. Next: try a stronger embedding model, hybrid search (BM25 + embeddings), and reranking.
+
+## Experiment 10: Loading and Chunking 5 Text-to-SQL Papers
+
+**Setup:** Spider, BIRD, DIN-SQL, DAIL-SQL, LLM text-to-SQL survey. PyPDFLoader (1 Document per page), RecursiveCharacterTextSplitter, overlap 15%.
+
+**Pages:** bird 28, dail_sql 22, din_sql 34, spider 11, survey 20 → 115 pages.
+
+| chunk_size | chunks | chunks with "Proceedings" |
+|---|---|---|
+| 300 | 1858 | 65 (3.5%) |
+| 800 | 744 | 52 (7.0%) |
+| 1500 | 409 | 37 (9.0%) |
+
+**Finding 1:** Random sample chunks came from the References section (author lists, "Proceedings of..."). These chunks can be retrieved for a question and add noise.
+
+**Finding 2:** As chunk size increases, the total number of chunks decreases, but the percentage of chunks containing "Proceedings" increases.
+
+**Choice:** I will use chunk_size **800** because it provides a balance between smaller, detailed chunks and larger chunks with more context, without creating too many chunks.
+
+**Next:** Remove reference pages before chunking; store chunks in Chroma with paper + page metadata.
+
+**Note:** `langchain-community` shows a deprecation warning; plan to switch to `pypdf` directly.
