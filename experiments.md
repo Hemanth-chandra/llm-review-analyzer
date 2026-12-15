@@ -163,3 +163,28 @@ Because embeddings capture semantic similarity and common topic words, not exact
 **Next:** Remove reference pages before chunking; store chunks in Chroma with paper + page metadata.
 
 **Note:** `langchain-community` shows a deprecation warning; plan to switch to `pypdf` directly.
+## Experiment 11: Paper RAG evaluation (semantic vs hybrid vs routed)
+
+**Setup:** 5 papers, references removed (115 → 58 pages, 408 chunks of 800/120), Chroma (MiniLM, cosine), top 3, Groq gpt-oss-120b. 6 questions in `eval_questions.md`.
+Modes: semantic; hybrid (BM25 + semantic, RRF, pool 10); routed (if the question names a paper, search only that paper with threshold 0.65, else hybrid with threshold 0.5).
+
+| # | Question | Semantic (Mon) | Hybrid | Routed |
+|---|---|---|---|---|
+| 1 | Spider databases | correct (0.37) | correct, spider ×2 | correct, spider ×3 |
+| 2 | BIRD vs Spider | I don't know, 0 BIRD chunks | I don't know, 0 BIRD chunks | partial, bird ×3 (0.57) |
+| 3 | DIN-SQL decompose | partial (0.46) | not run | partial (0.46) |
+| 4 | DAIL-SQL examples | not run | not run | correct (0.38) |
+| 5 | Metrics | not run | (routed falls back to hybrid) | correct, all 4 metrics (0.33) |
+| 6 | Cricket | blocked, 0 tokens | not run | blocked, 0 tokens |
+
+**Routed totals:** retrieval hit 5/5; answers 3 correct, 2 partial, 1 correct refusal, 0 hallucinations; ~955 tokens per answered question.
+
+**Findings:**
+1. Hybrid helped exact rare words ("Spider" → more Spider chunks) but not "BIRD": every paper mentions BIRD, so BM25 did not prefer the BIRD paper, and RRF rewards chunks found by both searches.
+2. Routing by paper name fixed the BIRD question (0 → 3 BIRD chunks).
+3. The 0.5 threshold was tuned for whole-corpus search; inside one named paper the best match was 0.57, so routed mode uses 0.65.
+4. Partial answers come from top-3 missing a key chunk (BIRD intro, DIN-SQL self-correction), not from the LLM.
+5. The model once added its own citation format (【1†L1-L4】); the prompt should enforce [paper p.N] only.
+
+**Limitations:** only 6 questions; semantic and hybrid baselines are incomplete (not every question was run in every mode); I judged answers myself.
+**Next:** run all modes on all questions with a script; try reranking or k=5 + reranker for partial answers.
