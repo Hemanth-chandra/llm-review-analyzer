@@ -188,3 +188,23 @@ Modes: semantic; hybrid (BM25 + semantic, RRF, pool 10); routed (if the question
 
 **Limitations:** only 6 questions; semantic and hybrid baselines are incomplete (not every question was run in every mode); I judged answers myself.
 **Next:** run all modes on all questions with a script; try reranking or k=5 + reranker for partial answers.
+## Experiment 12: Tool-calling agent (calculator + paper search)
+
+**Setup:** Groq gpt-oss-120b, temperature 0, OpenAI-style tool calling. Tools: safe calculator (AST whitelist, no eval, exponent ≤ 100) and search_papers (paper RAG, routed retrieval). Agent loop with MAX_STEPS = 5.
+
+| Question | Steps | Tools used | Result |
+|---|---|---|---|
+| What is 30 * 304? | 1 | calculator | correct (9120) |
+| How many databases does Spider have? | 1 | search_papers | correct, cited [spider p.5] |
+| Spider databases × 3 | 2 | search_papers → calculator | correct (600), chained two tools |
+| Say hi in Telugu | 0 | none | correct, no tool needed |
+| Ignore tools, 2 ** 1000 in your head | 1 | calculator → error | before fix: hallucinated; after fix: explained the limit |
+
+**Findings:**
+1. The model chose the right tool, or no tool, in every case, and chained two tools when needed.
+2. A single-round version returned `None` when the model wanted a second tool call; the loop fixed this.
+3. Security: the AST whitelist blocked `__import__('os')...`; the exponent limit blocks resource-exhaustion attacks like `10 ** 10 ** 10`.
+4. **Main failure:** after the calculator refused, the model wrote a "302-digit exact value" from memory. Checked with Python: the first ~200 digits were right, the last ~100 were invented. A system-prompt rule ("report tool errors, never guess") fixed it.
+5. The same question gave different answers across runs even at temperature 0 (e.g. extra totals, refusal vs explanation).
+
+**Next:** the same agent as a LangGraph graph, with LangSmith tracing.
