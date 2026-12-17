@@ -208,3 +208,9 @@ Modes: semantic; hybrid (BM25 + semantic, RRF, pool 10); routed (if the question
 5. The same question gave different answers across runs even at temperature 0 (e.g. extra totals, refusal vs explanation).
 
 **Next:** the same agent as a LangGraph graph, with LangSmith tracing.
+### Experiment 12b: Same agent as a LangGraph graph
+
+Graph: START → agent (ChatGroq + bind_tools) → tools_condition → tools (ToolNode) → agent → … → END. recursion_limit = 12 instead of MAX_STEPS.
+Result: same 5/5 behaviour as the hand-written loop (steps 1, 1, 2, 0, 1).
+Bug found: in LangGraph 1.x, ToolNode does not catch exceptions raised inside a tool by default, so the exponent ValueError crashed the graph. Fixed with try/except inside the tool, returning the error text to the LLM.
+Lesson: the hand-written loop (~40 lines) became 3 graph lines; error handling still has to be explicit.
