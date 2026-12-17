@@ -214,3 +214,4 @@ Graph: START → agent (ChatGroq + bind_tools) → tools_condition → tools (To
 Result: same 5/5 behaviour as the hand-written loop (steps 1, 1, 2, 0, 1).
 Bug found: in LangGraph 1.x, ToolNode does not catch exceptions raised inside a tool by default, so the exponent ValueError crashed the graph. Fixed with try/except inside the tool, returning the error text to the LLM.
 Lesson: the hand-written loop (~40 lines) became 3 graph lines; error handling still has to be explicit.
+**LangSmith trace (Spider × 3 question):** total 2.67 s; 3 LLM calls = 2.13 s (~80%), search_papers 0.52 s, calculator ~0 s. Tokens per LLM call: 354 → 921 → 987 (~2,262 total), because every call resends the full message history, including the retrieved chunks. Lesson: latency and cost are dominated by LLM calls, and they grow with each step.
