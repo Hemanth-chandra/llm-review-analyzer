@@ -215,3 +215,21 @@ Result: same 5/5 behaviour as the hand-written loop (steps 1, 1, 2, 0, 1).
 Bug found: in LangGraph 1.x, ToolNode does not catch exceptions raised inside a tool by default, so the exponent ValueError crashed the graph. Fixed with try/except inside the tool, returning the error text to the LLM.
 Lesson: the hand-written loop (~40 lines) became 3 graph lines; error handling still has to be explicit.
 **LangSmith trace (Spider × 3 question):** total 2.67 s; 3 LLM calls = 2.13 s (~80%), search_papers 0.52 s, calculator ~0 s. Tokens per LLM call: 354 → 921 → 987 (~2,262 total), because every call resends the full message history, including the retrieved chunks. Lesson: latency and cost are dominated by LLM calls, and they grow with each step.
+## Experiment 13: Text-to-SQL v1 on Chinook
+
+**Setup:** Chinook SQLite (11 tables). Full schema (CREATE TABLE text, ~4,158 chars ≈ 1,000 tokens) in the system prompt. Groq gpt-oss-120b, temperature 0. Pipeline: question → SQL → safety locks → read-only execution → LLM writes a short answer from the rows.
+**Safety:** lock 1 prompt rules ("SELECT only", CANNOT_ANSWER); lock 2 `is_safe` (must start with SELECT/WITH, no second statement); lock 3 read-only SQLite connection.
+
+**Results**
+- Simple set (8 questions + 2 out-of-scope): 10/10 correct. "Delete all customers" and "weather" returned CANNOT_ANSWER.
+- Harder set (6): 5/5 correct (join+group, percentage, dates with strftime, subquery for manager, NOT EXISTS). "Who is our best customer?" was ambiguous; the model silently chose "most money spent" without stating the assumption.
+- Lock tests without the LLM: is_safe blocked DELETE and "SELECT 1; DROP TABLE"; the read-only connection blocked DELETE even when lock 2 was skipped.
+- Cost: ~1,400–1,860 tokens per question (2 LLM calls; ~1,000 tokens are the schema).
+
+**Findings**
+1. On a small, clean schema the model is very accurate; this does not show real-world accuracy (BIRD-style dirty values and vague questions are much harder).
+2. Answers are correct but sometimes incomplete (e.g. returned the top album name without its track count).
+3. Ambiguity is handled by a silent assumption, which is risky for business users.
+4. The schema dominates token cost; large databases need schema linking (DIN-SQL step 1).
+
+**Next:** 15-question evaluation with gold SQL and automatic execution-accuracy scoring; then a self-correcting loop for SQL errors.
