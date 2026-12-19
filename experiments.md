@@ -233,3 +233,53 @@ Lesson: the hand-written loop (~40 lines) became 3 graph lines; error handling s
 4. The schema dominates token cost; large databases need schema linking (DIN-SQL step 1).
 
 **Next:** 15-question evaluation with gold SQL and automatic execution-accuracy scoring; then a self-correcting loop for SQL errors.
+## Experiment 14: Execution accuracy eval for text-to-SQL
+
+**Setup:** `gold.py` has 15 easy questions + 2 out-of-scope + 10 hard questions
+(3-4 joins, subqueries, percentages, self-joins), each with hand-checked gold SQL.
+`sql_eval.py` runs the model SQL and the gold SQL on a read-only connection and
+compares result sets (execution accuracy, EX).
+Comparator rules (`cmp.py`, 8 unit tests): row order ignored unless the question
+asks for a ranking with no ties; integers exact; floats within max(0.01, 0.1%);
+extra columns allowed; split/joined name columns allowed.
+
+**Results (gpt-oss-120b on Groq):**
+| Set | EX | Tokens/question |
+|---|---|---|
+| Easy (15) | 15/15 = 100% | ~1,700-2,200 |
+| Refusals (2) | 2/2 | |
+| Hard (10), v1 | 9/10 = 90% | ~2,050-2,300 |
+| Hard (10), after eval fixes | 10/10 = 100% | |
+
+**The one failure (hard Q3) was the eval, not the model:**
+1. "Which month had the highest revenue?" was ambiguous. The model grouped by
+   calendar month across all years (January, 201.12); gold used year-month
+   (2010-01, 52.62). Both readings are valid. Fixed the question:
+   "Which month of which year...".
+2. The model then answered correctly ('2010', '01', 52.62) but the gold returned
+   one column '2010-01', so the comparator failed it. Fixed by making gold return
+   year and month separately (covers both formats).
+Both fixes changed the eval, not the model, and are only justified because the
+model's answer was actually correct.
+
+**Ambiguity (answer step):** 3 vague questions (best customer, biggest album,
+most popular genre).
+- v1: 0/3 stated an assumption. Cause: the answer prompt had only the rows,
+  not the SQL, so the model could not know what measure was used.
+- v2: added the SQL to the answer prompt + listed vague words explicitly: 3/3.
+- The prompt example used the real answer (Helena Holy 49.62) = test
+  contamination. Replaced it with a non-Chinook example; still passes with
+  different wording.
+
+**Other findings:**
+- v1 answers leaked a customer email the user did not ask for. Added a rule to
+  never include emails/phones/addresses unless asked.
+- 100% on the easy set = ceiling effect: it cannot show future improvements,
+  which is why the hard set was added.
+- EX can give lucky passes: COUNT(*) FROM Employee = 8 = Canadian customers.
+- Chinook: 58 of 59 customers have exactly 7 invoices, so "best by number of
+  purchases" has no single answer.
+- Substring fallback limit: 'January 2010' passes only because '01' is inside '2010'.
+
+**Next:** self-correction loop (Exp 15) needs failures to fix. Next step is to
+make the hard set harder or test on a bigger schema.

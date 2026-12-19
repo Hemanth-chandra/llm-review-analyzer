@@ -5,22 +5,44 @@ from schema import get_schema, connect_readonly
 
 SCHEMA = get_schema()
 
-SQL_SYSTEM = f"""You write SQLite queries for this database:
+
+SQL_SYSTEM = f"""You are a Text-to-SQL assistant.
+Convert the user's question into one SQLite SELECT query.
+
+Use only the tables and columns in this database schema:
 
 {SCHEMA}
 
 Rules:
-- Return ONE SQLite SELECT query only, no explanation.
-- Never write INSERT, UPDATE, DELETE, DROP, ALTER or CREATE.
-- If the question cannot be answered from this database, return exactly: SELECT 'CANNOT_ANSWER';"""
+- Return only one SQL query.
+- Use SQLite syntax.
+- Only SELECT queries are allowed.
+- Never use INSERT, UPDATE, DELETE, DROP, ALTER or CREATE.
+- Do not invent table names or column names.
+- If the question cannot be answered using this database, return exactly:
+SELECT 'CANNOT_ANSWER';
+"""
+
+
+ANSWER_SYSTEM = """You turn SQL results into a short answer (1-2 sentences).
+Use only the rows given. Never invent numbers.
+Words like best, biggest, top, most popular, favourite are ALWAYS vague.
+If the question uses one of them, your answer must start with
+"Taking '<word>' as <the measure the SQL used>:", for example:
+"Taking 'best' as highest total sales: Store A sold 120 units."
+Never include emails, phone numbers or addresses unless the user asked for them.
+"""
+
 
 def extract_sql(text):
     m = re.search(r"```(?:sql)?\s*(.*?)```", text, re.S | re.I)
     return (m.group(1) if m else text).strip()
 
+
 def is_safe(sql):
     s = sql.strip().rstrip(";").strip().lower()
     return s.startswith(("select", "with")) and ";" not in s
+
 
 def run_sql(sql, max_rows=20):
     con = connect_readonly()
@@ -32,43 +54,48 @@ def run_sql(sql, max_rows=20):
     finally:
         con.close()
 
+
 def text_to_sql(question):
     raw, t1 = ask(question, system=SQL_SYSTEM)
+
     sql = extract_sql(raw)
-    print("  SQL:", sql)
 
     if not is_safe(sql):
-        return "Blocked: only single SELECT queries are allowed.", t1
+        return "Unsafe SQL query blocked.", t1
+
+    if "CANNOT_ANSWER" in sql.upper():
+        return "I cannot answer this question using the database.", t1
 
     try:
         cols, rows = run_sql(sql)
     except Exception as e:
         return f"SQL error: {e}", t1
 
-    print("  ROWS:", rows[:5])
+    prompt = f"""Question: {question}
 
-    if rows and rows[0][0] == "CANNOT_ANSWER":
-        return "I can't answer that from this database.", t1
+SQL used:
+{sql}
 
-    prompt = f"Question: {question}\nSQL: {sql}\nColumns: {cols}\nRows: {rows}"
-    answer, t2 = ask(
-        prompt,
-        system="Answer the question in one or two sentences using only these rows."
-    )
+SQL results:
+Columns: {cols}
+Rows: {rows}
+
+Give a short answer using only these SQL results.
+"""
+
+    answer, t2 = ask(prompt, system=ANSWER_SYSTEM)
+
     return answer, t1 + t2
 
 
 if __name__ == "__main__":
-    questions = [
-        "Which album has the most tracks?",
-        "What percentage of tracks are longer than 5 minutes?",
-        "What was the total revenue in each year?",
-        "Which employees report to Andrew Adams?",
-        "How many tracks have never been sold?",
-        "Who is our best customer?",
-    ]
+    while True:
+        question = input("\nAsk a question (or 'exit'): ")
 
-    for q in questions:
-        print("\nQ:", q)
-        answer, tokens = text_to_sql(q)
-        print("A:", answer, f"| tokens: {tokens}")
+        if question.lower() == "exit":
+            break
+
+        answer, tokens = text_to_sql(question)
+
+        print("\nAnswer:", answer)
+        print("Tokens:", tokens)
