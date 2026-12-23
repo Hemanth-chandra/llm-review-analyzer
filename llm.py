@@ -7,10 +7,10 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 MODEL = "openai/gpt-oss-120b"
 
 
-def ask(prompt, system="You classify app reviews.", temperature=0.0):
+def ask(prompt, system="You classify app reviews.", temperature=0.0, model=MODEL):
     """LLM ki question pampi, answer + token count tirigi istundi."""
     r = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         temperature=temperature,
         messages=[
             {"role": "system", "content": system},
