@@ -1,7 +1,8 @@
+import re
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from llm import ask, MODEL
-from text_to_sql import SQL_SYSTEM, extract_sql, is_safe
+from text_to_sql import SQL_SYSTEM, SCHEMA, extract_sql, is_safe
 from schema import connect_readonly
 
 
@@ -9,6 +10,7 @@ class SQLState(TypedDict):
     question: str
     model: str
     max_tries: int
+    hide_columns: bool
     sql: str
     rows: list
     error: str
@@ -22,8 +24,29 @@ and the error message. Find the mistake and return ONE corrected SQLite
 SELECT query only."""
 
 
+def table_ddl():
+    con = connect_readonly()
+    rows = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall()
+    con.close()
+    return dict(rows)                    # {"Album": "CREATE TABLE ...", ...}
+
+
+TABLES = table_ddl()
+TABLE_LIST = "Tables: " + ", ".join(TABLES)
+SMALL_SYSTEM = SQL_SYSTEM.replace(SCHEMA, TABLE_LIST + "\n(Column names are hidden. Guess the most likely "
+                                  "column names. If you are wrong you will get the error and the real schema.)")
+FIX_SMALL = FIX_SYSTEM.replace(SCHEMA, TABLE_LIST)    # fix call: no full schema in the system prompt
+
+
+def relevant_schema(sql):
+    """CREATE TABLE text only for the tables the failed SQL mentions."""
+    used = [name for name in TABLES if re.search(rf"\b{name}\b", sql, re.I)]
+    return "\n\n".join(TABLES[n] for n in (used or TABLES))
+
+
 def write_sql(state):
-    raw, t = ask(state["question"], system=SQL_SYSTEM, model=state["model"])
+    system = SMALL_SYSTEM if state["hide_columns"] else SQL_SYSTEM
+    raw, t = ask(state["question"], system=system, model=state["model"])
     return {"sql": extract_sql(raw), "tries": 1, "tokens": t}
 
 
@@ -48,9 +71,12 @@ def run_sql(state):
 def fix_sql(state):
     prompt = (f"Question: {state['question']}\n\n"
               f"Failed SQL:\n{state['sql']}\n\n"
-              f"Error: {state['error']}\n\n"
-              "Write the corrected query.")
-    raw, t = ask(prompt, system=FIX_SYSTEM, model=state["model"])
+              f"Error: {state['error']}\n\n")
+    if state["hide_columns"]:
+        prompt += f"Schema of the tables you used:\n{relevant_schema(state['sql'])}\n\n"
+    prompt += "Write the corrected query."
+    system = FIX_SMALL if state["hide_columns"] else FIX_SYSTEM
+    raw, t = ask(prompt, system=system, model=state["model"])
     return {"sql": extract_sql(raw), "tries": state["tries"] + 1,
             "tokens": state["tokens"] + t}
 
@@ -72,9 +98,10 @@ g.add_edge("fix_sql", "run_sql")
 app = g.compile()
 
 
-def solve(question, model=MODEL, max_tries=3):
+def solve(question, model=MODEL, max_tries=3, hide_columns=False):
     """max_tries=1 means no self-correction."""
     state = app.invoke({"question": question, "model": model, "max_tries": max_tries,
+                        "hide_columns": hide_columns,
                         "sql": "", "rows": [], "error": "", "tries": 0, "tokens": 0})
     return state
 

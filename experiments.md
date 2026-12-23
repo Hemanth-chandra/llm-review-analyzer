@@ -283,3 +283,35 @@ most popular genre).
 
 **Next:** self-correction loop (Exp 15) needs failures to fix. Next step is to
 make the hard set harder or test on a bigger schema.
+
+## Experiment 15: Self-correcting SQL agent (LangGraph) + small model
+
+**Setup:** `sql_agent.py` = LangGraph loop write_sql -> run_sql -> fix_sql (max 3 tries).
+Failure signals: SQL error, blocked by is_safe, empty result. Refusals are not errors.
+The fix prompt gets the question, the failed SQL and the exact SQLite error.
+`fixtest.py`: a planted typo (al.Titel) + real error -> 20B fixed it to al.Title in 1 call.
+Plan B option `hide_columns`: first prompt shows only table names; the fix prompt adds
+CREATE TABLE text only for the tables the failed SQL used (simple schema linking).
+
+**Results (hard set, 10 questions):**
+| Model | Schema in prompt | Max tries | EX | Needed a fix | Tokens/question |
+|---|---|---|---|---|---|
+| gpt-oss-120b (Exp 14) | full | 1 | 9/10 (eval fix -> 10/10) | - | ~2,050 |
+| gpt-oss-20b | full | 1 | 10/10 | - | 1,715 |
+| gpt-oss-20b | table names only | 1 | 10/10 | - | 706 |
+| gpt-oss-20b | table names only | 3 | 10/10 | 0 | 639 |
+
+**Learned:**
+- The small model matched the large one on Chinook with ~17% fewer tokens.
+- Bug in my own experiment: the first "hide" runs had the same tokens as full schema
+  because sql_eval.py never passed the flag. Tokens were the sanity signal that caught it.
+- With column names hidden the model still wrote exact names (SupportRepId,
+  BillingCountry). Most likely it memorized Chinook (a very common tutorial database),
+  so Chinook cannot test self-correction or schema linking.
+- Self-correction only catches loud errors; silent errors (Genre = 'rock' -> (0,))
+  never trigger it.
+- Model note: llama-3.1-8b-instant is deprecated on Groq's free tier (Aug 2026),
+  so the small model is gpt-oss-20b.
+
+**Next:** test on a database the model has not seen: Chinook with renamed columns
+(quick), then BIRD Mini-Dev (500 questions, 11 databases).
