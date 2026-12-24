@@ -1,7 +1,7 @@
 
 import sqlite3
-
-DB = "data/chinook.db"
+import os
+DB = os.environ.get("SQL_DB", "data/chinook.db")      # which database the model sees
 
 def connect_readonly():
     return sqlite3.connect(f"file:{DB}?mode=ro", uri=True)

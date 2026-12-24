@@ -315,3 +315,30 @@ CREATE TABLE text only for the tables the failed SQL used (simple schema linking
 
 **Next:** test on a database the model has not seen: Chinook with renamed columns
 (quick), then BIRD Mini-Dev (500 questions, 11 databases).
+
+## Experiment 15b: Self-correction on a database the model has not memorized
+
+**Setup:** `make_renamed_db.py` copies Chinook and renames 10 columns the hard
+questions need (Total -> amount_usd, SupportRepId -> agent_ref, Name -> genre_label, ...).
+Data is identical. `SQL_DB=data/chinook_renamed.db` makes the agent see only the
+renamed copy; gold SQL still runs on the original DB and result sets are compared.
+The prompt shows table names only; the fix step adds CREATE TABLE text for the
+tables the failed query used.
+
+**Results (hard set, gpt-oss-20b):**
+| DB | Schema in prompt | Max tries | EX | Needed a fix | Fixed | Tokens/question |
+|---|---|---|---|---|---|---|
+| original | full | 1 | 10/10 | - | - | 1,709 |
+| original | table names | 1 | 10/10 | - | - | 706 |
+| renamed | table names | 1 | 1/10 | - | - | 832 |
+| renamed | table names | 3 | 10/10 | 9 | 9 | 1,732 |
+
+**Learned:**
+- Proof of memorization: every first-try error used an original Chinook name that
+  was never in the prompt (i.Total, g.Name, ReportsTo, InvoiceDate).
+- Execution-feedback self-correction recovered 9/9 failures, each in a single fix.
+- On a small schema, "table names + fix" costs about the same as the full schema
+  (1,732 vs 1,709 tokens). The benefit is for large schemas, where the full schema
+  would not fit cheaply in every prompt.
+- Lesson for evaluation: a public benchmark may be in the training data, so test on
+  data the model cannot have seen.
