@@ -1,5 +1,5 @@
 # llm-review-analyzer
-
+**Live demo:** https://llm-review-analyzer.streamlit.app/ (ask the Chinook music store database in English)
 LLM-based review analyzer for quick-commerce app reviews.
 ## Text-to-SQL agent (Chinook database)
 
