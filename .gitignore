@@ -4,4 +4,6 @@ __pycache__/
 *~
 chroma_db/
 papers/
-.vscode/data/chinook_renamed.db
+.vscode/
+data/chinook_renamed.db
+.pytest_cache/
